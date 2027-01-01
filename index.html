@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Better Sprint</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 3 3'%3E%3Cpath fill='%2389a8c5' d='M1 0h1v1h1v1H0V1h1z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<link rel="modulepreload" href="js/config.js">
+<link rel="modulepreload" href="js/engine.js">
+<link rel="modulepreload" href="js/finesse.js">
+<link rel="modulepreload" href="js/stats.js">
+<link rel="modulepreload" href="js/model.js">
+<link rel="modulepreload" href="js/store.js">
+<link rel="modulepreload" href="js/draw.js">
+<link rel="modulepreload" href="js/main.js">
+<script type="module" src="js/main.js"></script>
+</head>
+<body>
+<button id="back" hidden>← Back</button>
+
+<main id="main" class="column">
+  <h1>Better Sprint</h1>
+  <button id="start" class="primary">Start <kbd>Enter</kbd></button>
+  <p class="hint">← → move · ↓ soft drop · Space hard drop · ↑ Z rotate · C hold · S stats</p>
+  <p id="unsaved" role="status" hidden>Runs aren’t being saved. Your browser may be blocking storage or out of space.</p>
+</main>
+
+<main id="game" hidden>
+  <div class="side">
+    <small>Hold</small><canvas id="hold"></canvas>
+    <small>Pieces</small><p id="pieces"></p>
+    <small>PPS</small><p id="pps"></p>
+    <div id="goal">
+      <small>Lines</small><p id="lines"></p>
+      <small>Time</small><p id="time"></p>
+    </div>
+  </div>
+  <div id="well"><canvas id="board"></canvas></div>
+  <div class="side">
+    <small>Next</small><canvas id="next"></canvas>
+    <div id="controls" hidden>
+      <button id="play">Pause</button>
+      <div id="speeds"><button value="0.5">0.5×</button><button value="1">1×</button><button value="2">2×</button></div>
+    </div>
+  </div>
+</main>
+
+<main id="paused" class="column" hidden>
+  <h1>Paused</h1>
+  <button id="resume" class="primary">Resume <kbd>Enter</kbd></button>
+  <p class="hint">R restart · Esc menu</p>
+</main>
+
+<main id="results" hidden>
+  <p id="final"></p>
+  <p id="facts"></p>
+  <p class="hint">R again · S stats · Esc menu<span id="replayable" hidden> · <button id="watch">Watch replay</button></span></p>
+</main>
+
+<main id="stats" hidden></main>
+</body>
+</html>

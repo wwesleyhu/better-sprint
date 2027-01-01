@@ -1,0 +1,87 @@
+:root {
+  color-scheme: dark;
+  --bg:       #262624;
+  --board:    #1f1e1d;
+  --surface:  #30302e;
+  --text:     #faf9f5;
+  --muted:    #9c9a92;
+  --hairline: rgba(250,249,245,.10);
+  --accent:   #89a8c5;
+  --accent-2: #a9c1d8;
+
+  --font-ui:      system-ui, -apple-system, sans-serif;
+  --font-display: ui-serif, Georgia, serif;
+  --radius: 10px;
+}
+
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+html, body { height: 100%; overflow: hidden; }
+body { background: var(--bg); color: var(--text); font: 15px/1.5 var(--font-ui); font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
+h1 { font: 400 34px/1.5 var(--font-display); }
+h2, summary { font: 500 20px/1.3 var(--font-display); }
+b { font-weight: inherit; color: var(--accent); }
+
+button, input {
+  font: inherit; color: inherit; height: 32px; padding: 0 12px;
+  border: 1px solid var(--hairline); border-radius: 6px; background: var(--surface);
+}
+button:hover { border-color: var(--muted); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+[aria-pressed="true"] { border-color: var(--accent); }
+#back { position: fixed; top: 16px; left: 16px; }
+
+.column { max-width: 560px; margin: 0 auto; padding: 12vh 24px 0; }
+.primary {
+  display: flex; justify-content: space-between; align-items: center; width: 100%; height: 46px; margin-top: 24px; padding: 0 16px;
+  border-color: var(--accent); border-radius: var(--radius); background: var(--accent); color: var(--bg);
+}
+.primary:hover { border-color: var(--accent-2); background: var(--accent-2); }
+kbd { font: inherit; font-size: 13px; opacity: .8; }
+.hint, .legend, small, th, #status, #unsaved { font-size: 13px; color: var(--muted); }
+.hint { margin-top: 24px; }
+#unsaved { margin-top: 16px; padding: 4px 10px; border-left: 3px solid var(--accent); }
+
+#results { height: 100%; padding-bottom: 10vh; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+#final { font: 400 min(120px, 16vw)/1 var(--font-display); }
+#final.best { color: var(--accent); }
+#facts { min-height: 1.5em; margin-top: 18px; color: var(--muted); }
+#watch { height: auto; padding: 0; border: 0; background: none; text-decoration: underline; }
+
+/* game. --cell is set by draw.js */
+
+#game {
+  position: absolute; height: calc(var(--cell) * 22); column-gap: var(--cell);
+  display: grid; grid-template-columns: calc(var(--cell) * 6) calc(var(--cell) * 10) calc(var(--cell) * 6);
+}
+#well { position: relative; }
+#well::after { content: ''; position: absolute; inset: calc(var(--cell) * 2 - 1px) -1px -1px; border: solid var(--hairline); border-width: 0 1px 1px; }
+.side { padding-top: calc(var(--cell) * 2); contain: size layout style; } /* not paint: a long time runs into the gap */
+.side:first-child { padding-left: calc(var(--cell) * 2); display: flex; flex-direction: column; align-items: flex-start; }
+#goal { margin-top: auto; }
+canvas, .side small { display: block; }
+.side small { font-size: 15px; }
+.side canvas { margin: 8px 0 24px; }
+.side p { font-size: calc(var(--cell) * .9); margin-bottom: 16px; }
+#goal p { font-size: calc(var(--cell) * 1.2); font-weight: 600; line-height: 1.2; }
+#goal p:last-child { margin-bottom: 0; }
+#controls button { padding: 0 8px; margin: 0 4px 8px 0; }
+
+/* stats */
+
+#stats { height: 100%; overflow-y: auto; padding: 56px max(24px, 50% - 360px); }
+.panel { background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--radius); padding: 12px 20px; margin: 12px 0 40px; }
+table { border-collapse: collapse; }
+.panel table { width: 100%; }
+th { font-weight: 400; }
+th, td { padding: 6px 0 6px 24px; text-align: right; border-bottom: 1px solid var(--hairline); }
+tr > :first-child { text-align: left; padding-left: 0; }
+tr:last-child > td { border-bottom: 0; }
+#target { width: 96px; background: var(--bg); }
+
+svg { display: block; width: 100%; font-size: 12px; fill: var(--muted); }
+path { fill: none; stroke: var(--text); stroke-width: 2; }
+.grid { stroke: var(--hairline); stroke-width: 1; }
+.dots { stroke: var(--muted); stroke-width: 4; stroke-linecap: round; }
+.best { stroke: var(--accent); }
+.legend span { color: var(--text); }
