@@ -1,7 +1,8 @@
 // Game rules. Pure, so the same seed and inputs always give the same run.
 // Row 0 is the top hidden row.
 
-import { ARR_MS, DAS_MS, GOAL_LINES, GRAVITY_MS, LOCK_MS, SOFT_DROP } from './config.js';
+import { GOAL_LINES } from './config.js';
+import { DEFAULTS } from './settings.js';
 
 export const WIDTH = 10;
 export const HEIGHT = 22;
@@ -87,10 +88,12 @@ function mulberry32(seed) {
 // The key behind each code, for keys that can be held.
 const KEYS = [LEFT, LEFT, RIGHT, RIGHT, SOFT, SOFT, , , , , LEFT, RIGHT];
 
-export function createGame(seed) {
+/** rules are the player's settings. They can't change during a run. */
+export function createGame(seed, rules = DEFAULTS) {
   const random = mulberry32(seed);
   const g = {
     seed,
+    rules,
     now: 0, // ms
     over: null, // 'finished' or 'toppedOut'
     board: new Uint8Array(WIDTH * HEIGHT), // 0 is empty, otherwise type + 1
@@ -107,7 +110,7 @@ export function createGame(seed) {
     clears: [0, 0, 0, 0],
     splits: [],
   };
-  let chargedAt, fallAt, lockAt, lastLock;
+  let chargedAt, softAt, fallAt, lockAt, lastLock;
   let turns, softUsed, holdUsed; // on this piece. turns counts moves and turns pressed.
 
   /** Simulates up to t, in whole ms. */
@@ -145,6 +148,9 @@ export function createGame(seed) {
         if (g.held.has(LEFT) || g.held.has(RIGHT)) go(-dir);
         else g.dir = 0;
         break;
+      case SOFT:
+        softAt = g.now;
+        break;
       case CW: case CCW:
         turns++;
         if (rotate(g.board, g.piece, code === CW ? 1 : -1)) moved();
@@ -170,29 +176,33 @@ export function createGame(seed) {
     g.now++;
     applyHeld();
     if (!canMove(0, 1)) {
-      fallAt = g.now + GRAVITY_MS;
+      fallAt = g.now + rules.gravity;
       if (g.now >= lockAt) lock();
     } else if (g.now >= fallAt) {
-      fallAt = g.now + GRAVITY_MS;
-      fall(1);
+      fallAt = g.now + rules.gravity;
+      fall(rules.gravity ? 1 : HEIGHT);
     }
   }
 
   function applyHeld() {
     if (g.dir && g.now >= chargedAt) {
-      while (shift(g.dir) && !ARR_MS);
-      if (ARR_MS) chargedAt = g.now + ARR_MS;
+      while (shift(g.dir) && !rules.arr);
+      if (rules.arr) chargedAt = g.now + rules.arr;
     }
     if (g.held.has(SOFT)) {
       softUsed = true;
-      // shortcut: cells per ms, not per frame. Time it if SOFT_DROP goes below 20.
-      fall(SOFT_DROP);
+      if (!rules.soft) fall(20); // not HEIGHT, which could change an old replay
+      else if (g.now >= softAt) {
+        softAt = g.now + rules.soft;
+        fallAt = g.now + rules.gravity; // so gravity doesn't add to it
+        fall(1);
+      }
     }
   }
 
   function go(dir) {
     g.dir = dir;
-    chargedAt = g.now + DAS_MS;
+    chargedAt = g.now + rules.das;
     shift(dir);
   }
 
@@ -219,7 +229,7 @@ export function createGame(seed) {
 
   /** Any move, turn or fall restarts the lock delay. */
   function moved() {
-    lockAt = g.now + LOCK_MS;
+    lockAt = g.now + rules.lock;
     g.changes++;
   }
 
@@ -240,7 +250,7 @@ export function createGame(seed) {
     Object.assign(g.piece, { type, rot: 0, x: spawnX(type), y: 0 });
     turns = 0;
     softUsed = holdUsed = false;
-    fallAt = g.now + GRAVITY_MS;
+    fallAt = g.now + rules.gravity;
     moved();
     g.spawns++;
     if (canMove(0, 0)) applyHeld();

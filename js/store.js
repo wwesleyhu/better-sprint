@@ -2,6 +2,7 @@
 
 import { GOAL_LINES } from './config.js';
 import { RIGHT_CHARGED } from './engine.js';
+import { DEFAULTS, isSetting, readSettings } from './settings.js';
 
 const NAME = 'better-sprint';
 const PENDING = `${NAME}-pending`; // a run cut off by closing the tab
@@ -95,10 +96,13 @@ function cleanRun({ end, paused, clears, splits, ...rest }) {
   return run;
 }
 
-const cleanReplay = (runs) => ({ at, version, seed, inputs }) => {
+const cleanReplay = (runs) => ({ at, version, seed, rules, inputs }) => {
   check(runs.some((r) => r.at === at && r.end === 'finished') && isCount(version) && isUint32(seed));
   check(inputs.every((v) => isUint32(v) && (v & 15) <= RIGHT_CHARGED) && rises(inputs.map((v) => v >>> 4)));
-  return { at, version, seed, inputs: Uint32Array.from(inputs) };
+  const replay = { at, version, seed, inputs: Uint32Array.from(inputs) };
+  if (rules === undefined) return replay; // from before settings existed
+  check(Object.keys(DEFAULTS).every((name) => isSetting(name, rules[name])));
+  return { ...replay, rules: readSettings(rules) };
 };
 
 /** Reads a backup file. Throws unless every record is sound. */

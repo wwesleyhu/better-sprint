@@ -6,6 +6,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 3 3'%3E%3Cpath fill='%2389a8c5' d='M1 0h1v1h1v1H0V1h1z'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 <link rel="modulepreload" href="js/config.js">
+<link rel="modulepreload" href="js/settings.js">
 <link rel="modulepreload" href="js/engine.js">
 <link rel="modulepreload" href="js/finesse.js">
 <link rel="modulepreload" href="js/stats.js">
@@ -21,7 +22,9 @@
 <main id="main" class="column">
   <h1>Better Sprint</h1>
   <button id="start" class="primary">Start <kbd>Enter</kbd></button>
-  <p class="hint">← → move · ↓ soft drop · Space hard drop · ↑ Z rotate · C hold · S stats</p>
+  <details name="options"><summary>Settings</summary><div id="settings" class="options"></div></details>
+  <details name="options"><summary>Controls</summary><div id="keys" class="options"></div></details>
+  <p class="hint">R start · S stats · Esc menu</p>
   <p id="unsaved" role="status" hidden>Runs aren’t being saved. Your browser may be blocking storage or out of space.</p>
 </main>
 

@@ -1,6 +1,6 @@
 // Game canvases and the times chart.
 
-import { BOARD, COLORS, EDGE, GHOSTS, GRID, NEXT_COUNT, PAGE } from './config.js';
+import { BOARD, COLORS, EDGE, GHOSTS, GRID, PAGE, SETTINGS } from './config.js';
 import { HEIGHT, HIDDEN, SHAPES, WIDTH, fits } from './engine.js';
 import { formatTime } from './stats.js';
 
@@ -22,7 +22,7 @@ export function resize() {
   };
   size(board, cell * WIDTH, cell * HEIGHT);
   size(hold, small * 4, small * 2);
-  size(next, small * 4, small * (NEXT_COUNT * 3 - 1));
+  size(next, small * 4, small * (SETTINGS.next.most * 3 - 1));
   const { style } = document.getElementById('game');
   const middle = (space, cells) => `${Math.round((space * ratio - cell * cells) / 2) / ratio}px`;
   style.setProperty('--cell', `${cell / ratio}px`);
@@ -63,7 +63,7 @@ function drawList(ctx, types) {
   types.forEach((type, i) => drawPiece(ctx, small, type, 0, 0, i * 3 - (type ? 0 : 1))); // I has an empty top row
 }
 export const drawHold = (type) => drawList(hold, type < 0 ? [] : [type]);
-export const drawNext = (types) => drawList(next, types.slice(0, NEXT_COUNT));
+export const drawNext = (types) => drawList(next, types);
 
 const STEPS = [100, 200, 500, 1000, 2000, 5000, 10000, 20000, 30000, 60000, 120000];
 const [W, H, LEFT] = [680, 220, 44];

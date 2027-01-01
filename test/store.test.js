@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { missing, readBackup, writeBackup } from '../js/store.js';
+import { DEFAULTS } from '../js/settings.js';
 import { toRun } from '../js/stats.js';
 import { play } from './bot.js';
 
@@ -15,6 +16,9 @@ const sample = () => ({
 
 test('a backup comes back the same', () => {
   assert.deepEqual(readBackup(write(sample())), sample());
+  const tuned = sample();
+  tuned.replays[0].rules = { ...DEFAULTS, das: 80 };
+  assert.deepEqual(readBackup(write(tuned)), tuned);
 });
 
 test('replays of unlisted runs are left out', () => {
@@ -50,6 +54,9 @@ test('one damaged record rejects the whole file', () => {
     'a replay of an abandoned run': (d) => { d.replays[0].at = 2000; },
     'an unknown input': (d) => { d.replays[0].inputs[0] = 15; },
     'inputs out of order': (d) => { d.replays[0].inputs.reverse(); },
+    'empty rules': (d) => { d.replays[0].rules = null; },
+    'rules out of range': (d) => { d.replays[0].rules = { ...DEFAULTS, gravity: -1 }; },
+    'a rule missing': (d) => { d.replays[0].rules = { das: 100 }; },
     'inputs as an object': (d) => { d.replays[0].inputs = {}; },
   };
   for (const [name, change] of Object.entries(damage)) {

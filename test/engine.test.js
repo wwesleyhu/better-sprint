@@ -3,14 +3,15 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ENGINE_VERSION, GOAL_LINES } from '../js/config.js';
 import * as e from '../js/engine.js';
+import { DEFAULTS } from '../js/settings.js';
 import { picture, play } from './bot.js';
 
 const { WIDTH, HEIGHT, SHAPES, createGame } = e;
 const [I, O, T, S, , J] = [0, 1, 2, 3, 4, 5];
 
 /** A game holding a chosen piece at the spawn position. */
-function gameWith(type, setup = () => {}) {
-  const game = createGame(1);
+function gameWith(type, setup = () => {}, rules = {}) {
+  const game = createGame(1, { ...DEFAULTS, ...rules });
   setup(game);
   game.spawn(type);
   return game;
@@ -200,6 +201,61 @@ test('letting go of everything doesn’t move the piece', () => {
   }
 });
 
+/* ---------- settings ---------- */
+
+/** The ms at which a value changes, over the first 600. */
+const changes = (game, value) => {
+  const at = [];
+  for (let t = 1, last = value(); t <= 600; t++) {
+    game.advance(t);
+    if (value() !== last) at.push(t);
+    last = value();
+  }
+  return at;
+};
+
+test('DAS and ARR, to the millisecond', () => {
+  const game = gameWith(T, undefined, { das: 73, arr: 21 });
+  game.input(0, e.RIGHT); // to column 4, then slides to the wall at 7
+  assert.equal(game.piece.x, 4);
+  assert.deepEqual(changes(game, () => game.piece.x), [73, 94, 115]);
+  const instant = gameWith(T, undefined, { das: 0 });
+  instant.input(0, e.RIGHT);
+  assert.equal(instant.piece.x, 7);
+});
+
+test('soft drop is one row at once, then one per soft drop time', () => {
+  const game = gameWith(T, undefined, { soft: 30, gravity: 200 });
+  game.input(0, e.SOFT);
+  assert.equal(game.piece.y, 1);
+  game.input(10, e.LEFT); // another key doesn't add a row
+  assert.equal(game.piece.y, 1);
+  assert.deepEqual(changes(game, () => game.piece.y).slice(0, 8), [30, 60, 90, 120, 150, 180, 210, 240]);
+  const slow = gameWith(T, undefined, { soft: 100, gravity: 40 }); // never slower than gravity
+  slow.input(0, e.SOFT);
+  assert.deepEqual(changes(slow, () => slow.piece.y).slice(0, 5), [40, 80, 100, 140, 180]);
+});
+
+test('gravity and lock delay', () => {
+  const game = gameWith(T, undefined, { gravity: 25, lock: 40 });
+  assert.deepEqual(changes(game, () => game.piece.y).slice(0, 3), [25, 50, 75]);
+  assert.equal(game.placed.length, 1); // 20 rows, then 40 ms: locked at 540
+  const before = gameWith(T, undefined, { gravity: 25, lock: 40 });
+  before.advance(539);
+  assert.equal(before.pieces, 0);
+  before.advance(540);
+  assert.equal(before.pieces, 1);
+  const instant = gameWith(T, undefined, { gravity: 0 });
+  instant.advance(1);
+  assert.equal(instant.piece.y, 20);
+});
+
+test('everything at 0 still ends', () => {
+  const game = gameWith(T, undefined, { das: 0, arr: 0, soft: 0, gravity: 0, lock: 0, next: 0 });
+  game.advance(5000);
+  assert.equal(game.over, 'toppedOut');
+});
+
 /* ---------- lock and hold ---------- */
 
 test('a landed piece locks after 500 ms', () => {
@@ -336,8 +392,8 @@ test('tops out when a piece locks above the visible board, but not if part of it
 /** Everything that matters about a finished run. */
 const result = (game) => ({ over: game.over, ms: game.now, board: picture(game), splits: game.splits, placed: game.placed, presses: game.presses, inputs: game.inputs });
 
-function replay(seed, inputs, frames = () => Infinity) {
-  const game = createGame(seed);
+function replay(seed, inputs, frames = () => Infinity, rules = DEFAULTS) {
+  const game = createGame(seed, rules);
   let frame = 0;
   for (const input of inputs) {
     while (frame < (input >>> 4)) {
@@ -360,6 +416,21 @@ test('the frame rate never changes a run', () => {
     for (const frames of [() => 1000 / 60, () => 1000 / 120, uneven]) {
       assert.deepEqual(result(replay(seed, game.inputs, frames)), want);
     }
+  }
+});
+
+test('a run replays exactly with the settings it was played with', () => {
+  const rules = { ...DEFAULTS, das: 83, arr: 17, soft: 7, gravity: 90, lock: 211 };
+  for (const seed of [1, 2, 3]) {
+    const game = play(seed, rules);
+    assert.ok(game.pieces > 20);
+    const again = (settings) => {
+      const copy = replay(seed, game.inputs, () => 1000 / 60, settings);
+      copy.advance(game.now);
+      return [copy.placed.slice(0, game.pieces), copy.splits];
+    };
+    assert.deepEqual(again(rules), [game.placed, game.splits]);
+    assert.notDeepEqual(again(DEFAULTS), [game.placed, game.splits]);
   }
 });
 

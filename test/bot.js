@@ -48,8 +48,8 @@ function best(game, type) {
 }
 
 /** Plays a whole run. Mixes taps, slides, holds, soft drops and waits for the lock delay. */
-export function play(seed) {
-  const game = e.createGame(seed);
+export function play(seed, rules) {
+  const game = e.createGame(seed, rules);
   let random = seed;
   const ms = (from, to) => {
     random = Math.imul(random, 48271) + 11 >>> 0;

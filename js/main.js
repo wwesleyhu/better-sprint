@@ -1,9 +1,10 @@
 // Screens, keys and the game loop.
 
-import { COUNTDOWN_MS, ENGINE_VERSION, GOAL_LINES } from './config.js';
+import { COUNTDOWN_MS, ENGINE_VERSION, GOAL_LINES, KEYS, SETTINGS } from './config.js';
 import * as draw from './draw.js';
 import { CCW, CW, HARD, HOLD, LEFT, LEFT_CHARGED, LEFT_UP, RIGHT, RIGHT_CHARGED, RIGHT_UP, SOFT, SOFT_UP, createGame } from './engine.js';
 import * as model from './model.js';
+import { DEFAULTS, bind, canBind, keyName, parseSetting, readKeys, readSettings } from './settings.js';
 import * as stats from './stats.js';
 import * as store from './store.js';
 
@@ -21,9 +22,12 @@ let countEnd, replay;
 let runs = [];
 let watchable = new Set(); // runs with a replay this engine can play
 
-const TARGET = 'better-sprint-target';
-let target = null; // null follows the PB
-try { target = Number(localStorage.getItem(TARGET)) || null; } catch { /* blocked */ }
+/** Saves a small value. An old or damaged one reads as null. */
+const keep = (name, value) => { try { localStorage.setItem(`better-sprint-${name}`, JSON.stringify(value)); } catch { /* blocked */ } };
+const kept = (name) => { try { return JSON.parse(localStorage.getItem(`better-sprint-${name}`)); } catch { return null; } };
+
+let target = Number(kept('target')) || null; // null follows the PB
+let settings = readSettings(kept('settings'));
 
 let known; // kept until the runs change
 function past() {
@@ -74,7 +78,7 @@ const clock = (t) => Math.floor(t - run.zero);
 
 function start(t) {
   abandon();
-  run = { game: createGame(crypto.getRandomValues(new Uint32Array(1))[0]), at: 0, paused: false };
+  run = { game: createGame(crypto.getRandomValues(new Uint32Array(1))[0], settings), at: 0, paused: false };
   countDown(t);
 }
 
@@ -89,7 +93,7 @@ function sync(t) {
     run.zero = countEnd - run.game.now;
     screen = 'playing';
     drawn = {};
-    for (const key of held) run.game.input(run.game.now, CHARGED[key]);
+    for (const key of held) run.game.input(run.game.now, inputs[key][2]);
   }
   if (!is('playing')) return;
   run.game.advance(clock(t));
@@ -110,11 +114,11 @@ function abandon() {
 
 function record(old) {
   const saved = stats.toRun(old);
-  const { at, game: { seed, inputs } } = old;
+  const { at, game: { seed, rules, inputs } } = old;
   const won = saved.end === 'finished';
   runs.push(saved);
   known = null;
-  store.save(saved, won && { at, version: ENGINE_VERSION, seed, inputs: Uint32Array.from(inputs) }).then(() => {
+  store.save(saved, won && { at, version: ENGINE_VERSION, seed, rules, inputs: Uint32Array.from(inputs) }).then(() => {
     if (won) watchable.add(at);
     $('replayable').hidden = !won;
     $('watch').value = at;
@@ -152,10 +156,21 @@ function finish() {
 
 // --- keys ---
 
-const PRESS = { ArrowLeft: LEFT, ArrowRight: RIGHT, ArrowDown: SOFT, Space: HARD, ArrowUp: CW, KeyZ: CCW, KeyC: HOLD };
-const RELEASE = { ArrowLeft: LEFT_UP, ArrowRight: RIGHT_UP, ArrowDown: SOFT_UP };
-const CHARGED = { ArrowLeft: LEFT_CHARGED, ArrowRight: RIGHT_CHARGED, ArrowDown: SOFT };
-const held = new Set(); // which of these are down, oldest first
+// What each action sends when pressed, let go, and already down when the timer starts.
+const SENDS = {
+  left: [LEFT, LEFT_UP, LEFT_CHARGED], right: [RIGHT, RIGHT_UP, RIGHT_CHARGED], soft: [SOFT, SOFT_UP, SOFT],
+  hard: [HARD], cw: [CW], ccw: [CCW], hold: [HOLD],
+};
+const held = new Set(); // keys down that can be held, oldest first
+let keys, inputs; // the key of each action, and what each key sends
+
+function useKeys(next) {
+  keys = next;
+  inputs = Object.fromEntries(Object.entries(keys).map(([action, code]) => [code, SENDS[action]]));
+  held.clear();
+}
+useKeys(readKeys(kept('keys')));
+const isBound = (name) => `${name}Left` in inputs || `${name}Right` in inputs;
 
 function letGo(t) {
   held.clear();
@@ -165,16 +180,21 @@ function letGo(t) {
 
 addEventListener('keydown', (e) => {
   const { code, timeStamp: t, target: { tagName } } = e;
+  if (listening) return rebind(e);
   if (e.key === 'Meta') letGo(t); // macOS doesn't report releases while Cmd is down
-  if (e.metaKey || e.ctrlKey || e.altKey) return;
-  if ((tagName === 'INPUT' && code !== 'Escape') || (tagName === 'BUTTON' && code === 'Enter')) return;
-  if (code in PRESS && is('playing', 'countdown')) e.preventDefault(); // no scrolling
+  const inRun = is('playing', 'countdown');
+  // Ctrl and Alt make browser shortcuts, unless they're game keys.
+  if (e.metaKey || (e.ctrlKey && !(inRun && isBound('Control'))) || (e.altKey && !(inRun && isBound('Alt')))) return;
+  if (tagName === 'INPUT' && code !== 'Escape' && !(code === 'Enter' && is('main'))) return;
+  if (['BUTTON', 'SUMMARY'].includes(tagName) && code === 'Enter') return;
+  const sends = inputs[code];
+  if (sends && inRun) e.preventDefault(); // no scrolling
   if (e.repeat) return;
   sync(t);
-  if (code in CHARGED) held.add(code);
+  if (sends?.[1]) held.add(code);
   const ready = is('main', 'results');
-  if (code in PRESS) {
-    if (is('playing')) press(t, PRESS[code]);
+  if (sends && inRun) { // game keys win during a run, and R, S and Enter elsewhere
+    if (is('playing')) press(t, sends[0]);
   } else if (code === 'Escape' || (code === 'KeyS' && is('stats'))) back();
   else if (code === 'KeyS' && ready) showStats();
   else if (code === 'Enter' && is('paused')) countDown(t);
@@ -184,7 +204,7 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', ({ code, timeStamp }) => {
   held.delete(code);
   sync(timeStamp);
-  if (is('playing') && code in RELEASE) press(timeStamp, RELEASE[code]);
+  if (is('playing') && inputs[code]?.[1]) press(timeStamp, inputs[code][1]);
 });
 
 addEventListener('blur', ({ timeStamp }) => {
@@ -202,6 +222,63 @@ addEventListener('visibilitychange', runJobs); // a hidden tab draws no frames
 $('back').onclick = back;
 $('start').onclick = (e) => start(e.timeStamp);
 $('resume').onclick = (e) => countDown(e.timeStamp);
+
+// --- settings and controls ---
+
+const ACTION_NAMES = { left: 'Move left', right: 'Move right', soft: 'Soft drop', hard: 'Hard drop', cw: 'Rotate clockwise', ccw: 'Rotate counterclockwise', hold: 'Hold' };
+const RESET = '<button name="reset">Reset</button>';
+let listening = null; // the action waiting for its new key
+
+$('settings').innerHTML = Object.entries(SETTINGS).map(([key, { name, most, unit }]) => (
+  `<label>${name}<input type="number" name="${key}" min="0" max="${most}"><small>${unit}</small></label>`)).join('') + RESET;
+$('keys').innerHTML = Object.entries(ACTION_NAMES).map(([action, name]) => `<button name="${action}">${name} <kbd></kbd></button>`).join('') + RESET;
+
+function showSettings() {
+  for (const input of $('settings').querySelectorAll('input')) input.value = settings[input.name];
+}
+function showKeys() {
+  for (const button of $('keys').querySelectorAll('button:not([name="reset"])')) {
+    button.ariaPressed = button.name === listening;
+    button.lastChild.textContent = button.name === listening ? 'Press a key' : keyName(keys[button.name]);
+  }
+}
+showSettings();
+showKeys();
+
+// Saved on every keystroke, so Enter can start from inside a field.
+$('settings').oninput = ({ target: { name, value } }) => {
+  settings = { ...settings, [name]: parseSetting(name, value) ?? settings[name] };
+  keep('settings', settings);
+};
+$('settings').onchange = showSettings; // shows what was kept
+
+function rebind(e) {
+  if (e.metaKey) return; // a browser shortcut
+  e.preventDefault();
+  if (e.repeat || !(e.code === 'Escape' || canBind(e.code))) return;
+  if (e.code !== 'Escape') {
+    useKeys(bind(keys, listening, e.code));
+    keep('keys', keys);
+  }
+  listening = null;
+  showKeys();
+}
+
+$('main').onclick = ({ target, detail }) => {
+  const button = target.closest('button, summary');
+  if (button && detail) button.blur(); // after a mouse click, Enter starts
+  const inKeys = button?.parentElement === $('keys');
+  listening = inKeys && button.name !== 'reset' && button.name !== listening ? button.name : null;
+  if (listening) button.blur(); // or Space would press it again
+  if (button?.name === 'reset') {
+    if (inKeys) useKeys(KEYS);
+    else settings = DEFAULTS;
+    keep('keys', keys);
+    keep('settings', settings);
+    showSettings();
+  }
+  showKeys();
+};
 
 // --- loop ---
 
@@ -241,7 +318,7 @@ function drawGame(game, time = game.now) {
   if (drawn.changes !== game.changes) draw.drawBoard(game, !opening);
   if (drawn.spawns !== game.spawns) {
     draw.drawHold(game.hold);
-    draw.drawNext(opening ? [game.piece.type, ...game.queue] : game.queue);
+    draw.drawNext((opening ? [game.piece.type, ...game.queue] : game.queue).slice(0, game.rules.next));
   }
   drawn.changes = game.changes;
   drawn.spawns = game.spawns;
@@ -265,7 +342,7 @@ async function watch({ value }) {
 }
 
 function restart() {
-  Object.assign(replay, { game: createGame(replay.seed), used: 0, time: 0 });
+  Object.assign(replay, { game: createGame(replay.seed, replay.rules), used: 0, time: 0 });
   drawn = {};
   setPlaying(true);
 }
@@ -434,7 +511,7 @@ $('stats').addEventListener('toggle', () => { $('model').innerHTML = renderModel
 
 function setTarget(ms) {
   target = ms;
-  try { localStorage.setItem(TARGET, ms ?? ''); } catch { /* blocked */ }
+  keep('target', ms);
   renderTarget();
 }
 

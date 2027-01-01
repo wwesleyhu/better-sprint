@@ -1,12 +1,18 @@
-// Every setting and block color. Changing one means editing this file.
+// Rules, default settings and keys, and block colors.
 
-export const DAS_MS        = 100;
-export const ARR_MS        = 0;      // straight to the wall
-export const SOFT_DROP     = 20;     // 20G: straight to the floor, no lock
-export const LOCK_MS       = 500;
-export const GRAVITY_MS    = 1067;   // per row
-export const COUNTDOWN_MS  = 1000;   // tune between 500 and 1500
-export const NEXT_COUNT    = 6;
+// The player can change these from 0 up to most. Times are whole ms.
+// Replays from before settings existed use these starts, so changing one needs a new ENGINE_VERSION.
+export const SETTINGS = {
+  das:     { start: 100,  most: 1000,  name: 'DAS',         unit: 'ms' },
+  arr:     { start: 0,    most: 1000,  name: 'ARR',         unit: 'ms per cell' },
+  soft:    { start: 0,    most: 1000,  name: 'Soft drop',   unit: 'ms per row' },
+  gravity: { start: 1067, most: 10000, name: 'Gravity',     unit: 'ms per row' },
+  lock:    { start: 500,  most: 10000, name: 'Lock delay',  unit: 'ms' },
+  next:    { start: 6,    most: 6,     name: 'Next pieces', unit: 'shown' },
+};
+export const KEYS = { left: 'ArrowLeft', right: 'ArrowRight', soft: 'ArrowDown', hard: 'Space', cw: 'ArrowUp', ccw: 'KeyZ', hold: 'KeyC' };
+
+export const COUNTDOWN_MS  = 1000;
 export const GOAL_LINES    = 40;
 export const ENGINE_VERSION = 1;     // bump if any run would replay differently
 
