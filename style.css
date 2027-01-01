@@ -41,6 +41,7 @@ kbd { font: inherit; font-size: 13px; opacity: .8; }
 .hint, .legend, small, th, #status, #unsaved { font-size: 13px; color: var(--muted); }
 .hint { margin-top: 24px; }
 .column h1 { margin-bottom: 24px; }
+.primary + details { margin-top: 16px; }
 .column summary { font: inherit; padding: 9px 12px; border-left: 3px solid transparent; border-radius: 0 8px 8px 0; }
 .column summary:hover, .column [open] summary { background: var(--surface); }
 .column [open] summary { border-left-color: var(--accent); }
