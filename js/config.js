@@ -17,5 +17,5 @@ export const EDGE = '#3b3b39';
 export const GRID = '#272625';
 
 // Indexed by piece: I O T S Z J L. A ghost is its piece mixed 30% into the board.
-export const COLORS = ['#63b3bf', '#e0c04f', '#9a78c2', '#68a663', '#cc5a52', '#4a78bd', '#e08b45'];
-export const GHOSTS = ['#334b4e', '#594f2c', '#44394e', '#354732', '#53302d', '#2c394d', '#593f29'];
+export const COLORS = ['#63b3bf', '#e6cb57', '#9a78c2', '#5da574', '#c0504d', '#5681ba', '#e39355'];
+export const GHOSTS = ['#334b4e', '#5b522e', '#44394f', '#324737', '#4f2d2b', '#303c4c', '#5a412e'];
